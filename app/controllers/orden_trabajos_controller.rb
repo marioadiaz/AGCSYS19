@@ -25,6 +25,20 @@ class OrdenTrabajosController < ApplicationController
     end
   end
 
+  def filtrar_ordenes(query)
+    scope = OrdenTrabajo.all
+    q = query.to_s.strip
+
+    return scope if q.blank?
+
+    termino = "%#{ActiveRecord::Base.sanitize_sql_like(q)}%"
+
+    scope.where(
+      "trnum::text ILIKE :termino OR clinom ILIKE :termino",
+      termino: termino
+    )
+  end
+
   def ordenar_lista
     Rails.logger.info "PARAMS ORDER: #{params[:order].inspect}"
 
@@ -77,18 +91,38 @@ class OrdenTrabajosController < ApplicationController
   end
 
   def buscar
-    q = params[:q].to_s.strip
+    # Búsqueda desde el listado general (index).
+    if params[:context] == "index"
+      scope = filtrar_ordenes(params[:q])
 
-    scope = OrdenTrabajo.all
+      registros, cursor, hay_mas = obtener_lote(scope, nil)
 
-    if q.present?
-      termino = "%#{ActiveRecord::Base.sanitize_sql_like(q)}%"
-
-      scope = scope.where(
-        "trnum::text ILIKE :termino OR clinom ILIKE :termino",
-        termino: termino
+      rows_html = render_to_string(
+        partial: "orden_trabajos/orden_trabajo_row",
+        collection: registros,
+        as: :orden_trabajo,
+        formats: [:html]
       )
+
+      forms_html = render_to_string(
+        partial: "orden_trabajos/orden_trabajo_form",
+        collection: registros,
+        as: :orden_trabajo,
+        formats: [:html]
+      )
+
+      return render json: {
+        rows_html: rows_html,
+        forms_html: forms_html,
+        next_cursor: cursor,
+        has_more: hay_mas,
+        total: scope.count
+      }
     end
+
+    # Búsqueda del panel de listas: conserva su funcionamiento actual.
+    q = params[:q].to_s.strip
+    scope = filtrar_ordenes(q)
 
     registros, cursor, hay_mas = obtener_lote(scope, nil)
 
@@ -107,16 +141,7 @@ class OrdenTrabajosController < ApplicationController
   end
   
   def cargar_mas
-    scope = OrdenTrabajo.all
-
-    if params[:q].present?
-      termino = "%#{params[:q].strip}%"
-
-      scope = scope.where(
-        "clinom ILIKE :termino OR trnum::text ILIKE :termino",
-        termino: termino
-      )
-    end
+    scope = filtrar_ordenes(params[:q])
 
     @orden_trabajos, @next_cursor, @has_more =
       obtener_lote(scope, params[:cursor])
@@ -139,10 +164,10 @@ class OrdenTrabajosController < ApplicationController
       rows_html: rows_html,
       forms_html: forms_html,
       next_cursor: @next_cursor,
-      has_more: @has_more
+      has_more: @has_more,
+      total: scope.count
     }
   end
-
 
   def asignar_lista
     @orden_trabajo = OrdenTrabajo.find(params[:id])

@@ -84,6 +84,9 @@ export default class extends Controller {
     )
 
     clearTimeout(this.searchTimer)
+
+    this.searchAbortController?.abort()
+    this.loadAbortController?.abort()
   }
 
   // -------------------------------------------------------
@@ -91,41 +94,88 @@ export default class extends Controller {
   // -------------------------------------------------------
 
   buscar() {
-    const query = this.hasInputTarget
-      ? this.inputTarget.value.trim()
-      : ""
+    const query = this.searchTarget.value.trim()
 
-    const lista = this.hasListaTarget
-      ? this.listaTarget.value.trim()
-      : ""
+    // Actualizar inmediatamente el criterio vigente.
+    this.currentQuery = query
 
-    fetch(`/orden_trabajos/buscar?q=${encodeURIComponent(query)}&lista=${encodeURIComponent(lista)}`, {
-      headers: {
-        "Accept": "application/json",
-        "X-Requested-With": "XMLHttpRequest"
+    // Evitar múltiples consultas mientras se escribe.
+    clearTimeout(this.searchTimer)
+
+    this.searchTimer = setTimeout(() => {
+      this.ejecutarBusqueda(query)
+    }, 300)
+  }
+
+  async ejecutarBusqueda(query) {
+    // Cancelar una carga progresiva pendiente.
+    this.loadAbortController?.abort()
+
+    // Cancelar una búsqueda anterior.
+    this.searchAbortController?.abort()
+
+    const controller = new AbortController()
+    this.searchAbortController = controller
+  
+    // Evitar que el scroll cargue datos mientras se reemplazan las filas.
+    this.loading = true
+
+    // Reiniciar el cursor para la nueva búsqueda.
+    this.nextCursorValue = ""
+    this.hasMoreValue = false
+
+    this.statusTarget.textContent = "Buscando órdenes..."
+
+    const url = new URL(
+      this.searchUrlValue,
+      window.location.origin
+    )
+
+    url.searchParams.set("q", query)
+    url.searchParams.set("context", "index")
+
+    try {
+      const response = await fetch(url, {
+        headers: {
+          Accept: "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        },
+        credentials: "same-origin",
+        signal: controller.signal
+      })
+
+      if (!response.ok) {
+        throw new Error(`Error HTTP ${response.status}`)
       }
-    })
-      .then(response => {
-        if (!response.ok) {
-          throw new Error(`Error HTTP ${response.status}`)
-        }
 
-        return response.json()
-      })
-      .then(data => {
-        this.resultadosTarget.innerHTML = data.resultados_html
+      const data = await response.json()
 
-        console.log("Resultados encontrados:", data.total)
-      })
-      .catch(error => {
-        console.error("Error al buscar órdenes:", error)
+      // Ignorar respuestas correspondientes a búsquedas anteriores.
+      if (query !== this.currentQuery) return
 
-        this.resultadosTarget.innerHTML = `
-          <div class="alert alert-danger mt-3">
-            No se pudieron cargar los resultados.
-          </div>
-        `
-      })
+      // Reemplazar las filas y los formularios asociados.
+      this.rowsTarget.innerHTML = data.rows_html
+      this.formsTarget.innerHTML = data.forms_html
+
+      this.actualizarEstado(data)
+
+      this.inicializarSelectpickers()
+
+      console.log("Órdenes encontradas:", data.total)
+
+    } catch (error) {
+      if (error.name === "AbortError") return
+
+      console.error("Error al buscar órdenes:", error)
+
+      this.statusTarget.textContent =
+        "No se pudieron cargar los resultados."
+
+    } finally {
+      if (this.searchAbortController === controller) {
+        this.loading = false
+      }
+    }
   }
 
   // -------------------------------------------------------
@@ -133,9 +183,14 @@ export default class extends Controller {
   // -------------------------------------------------------
 
   async cargarMas() {
+    const query = this.currentQuery || ""
+
     if (this.loading || !this.hasMoreValue) return
 
     this.loading = true
+
+    const controller = new AbortController()
+    this.loadAbortController = controller
 
     this.statusTarget.textContent = "Cargando más órdenes..."
 
@@ -145,14 +200,15 @@ export default class extends Controller {
     )
 
     url.searchParams.set("cursor", this.nextCursorValue || "")
-    url.searchParams.set("q", this.currentQuery || "")
+    url.searchParams.set("q", query)
 
     try {
       const response = await fetch(url, {
         headers: {
           Accept: "application/json"
         },
-        credentials: "same-origin"
+        credentials: "same-origin",
+        signal: controller.signal
       })
 
       if (!response.ok) {
@@ -160,6 +216,9 @@ export default class extends Controller {
       }
 
       const data = await response.json()
+
+      // No insertar resultados de una búsqueda anterior.
+      if (controller.signal.aborted || query !== this.currentQuery) return
 
       this.rowsTarget.insertAdjacentHTML(
         "beforeend",
@@ -176,11 +235,17 @@ export default class extends Controller {
       this.inicializarSelectpickers()
 
     } catch (error) {
+      if (error.name === "AbortError") return
+
       console.error(error)
+
       this.statusTarget.textContent =
         "Error al cargar más órdenes. Volvé a desplazarte para intentar nuevamente."
+
     } finally {
-      this.loading = false
+      if (this.loadAbortController === controller) {
+        this.loading = false
+      }
     }
   }
 

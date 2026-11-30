@@ -1,36 +1,43 @@
-<div class="d-flex justify-content-between align-items-center mb-3">
+<%# Contenedor Stimulus %>
+<div
+  data-controller="orden-trabajo"
+  data-orden-trabajo-search-url-value="<%= buscar_orden_trabajos_path(format: :json) %>"
+  data-orden-trabajo-load-url-value="<%= cargar_mas_orden_trabajos_path(format: :json) %>"
+  data-orden-trabajo-next-cursor-value="<%= @next_cursor %>"
+  data-orden-trabajo-has-more-value="<%= @has_more %>">
+  <div class="d-flex justify-content-between align-items-center mb-3">
 
-  <%# Contador %>
-  <div class="ms-3">
-    <h3 class="mb-0">
-      Procesos:
-      <span id="contador_ordenes"
-            class="badge bg-dark">
-        <%= @contador %>
-      </span>
-    </h3>
+    <%# Contador %>
+    <div class="ms-3">
+      <h3 class="mb-0">
+        Procesos:
+        <span id="contador_ordenes"
+              class="badge bg-dark">
+          <%= @contador %>
+        </span>
+      </h3>
+    </div>
+
+    <%# Buscador %>
+    <div class="flex-grow-1 text-center my-2">
+      <input
+        class="form-control d-inline-block w-50"
+        id="buscador_index"
+        type="search"
+        placeholder="Buscar por OT o cliente..."
+        autocomplete="off"
+        data-orden-trabajo-target="search"
+        data-action="input->orden-trabajo#buscar">
+    </div>
+
+    <%# Nuevo trabajo %>
+    <div class="me-3 d-none d-sm-block">
+      <%= link_to "+ Nuevo trabajo",
+                  new_orden_trabajo_path,
+                  class: "btn btn-success btn-lg" %>
+    </div>
+
   </div>
-
-  <%# Buscador %>
-  <div class="flex-grow-1 text-center my-2">
-    <input
-      class="form-control d-inline-block w-50"
-      id="buscador_index"
-      type="search"
-      placeholder="Buscar por OT o cliente..."
-      autocomplete="off"
-      data-orden-trabajo-target="search"
-      data-action="input->orden-trabajo#buscar">
-  </div>
-
-  <%# Nuevo trabajo %>
-  <div class="me-3 d-none d-sm-block">
-    <%= link_to "+ Nuevo trabajo",
-                new_orden_trabajo_path,
-                class: "btn btn-success btn-lg" %>
-  </div>
-
-</div>
 
 <%# Botón volver arriba %>
 <button onclick="topFunction()"
@@ -43,13 +50,7 @@
   Tira Mi Su
 </button>
 
-<%# Contenedor Stimulus %>
-<div
-  data-controller="orden-trabajo"
-  data-orden-trabajo-search-url-value="<%= buscar_orden_trabajos_path(format: :json) %>"
-  data-orden-trabajo-load-url-value="<%= cargar_mas_orden_trabajos_path(format: :json) %>"
-  data-orden-trabajo-next-cursor-value="<%= @next_cursor %>"
-  data-orden-trabajo-has-more-value="<%= @has_more %>">
+
 
   <%# Formularios externos a la tabla %>
   <div id="orden_trabajo_forms"
