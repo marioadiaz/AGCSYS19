@@ -34,7 +34,7 @@ class OrdenTrabajosController < ApplicationController
     termino = "%#{ActiveRecord::Base.sanitize_sql_like(q)}%"
 
     scope.where(
-      "trnum::text ILIKE :termino OR clinom ILIKE :termino",
+      "trnum::text ILIKE :termino OR clinom ILIKE :termino OR nomprod ILIKE :termino",
       termino: termino
     )
   end
