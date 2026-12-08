@@ -14,3 +14,12 @@
   padding-right: 5rem;
 
 }
+
+#TablaOrdenesTrabajos {
+  touch-action: pan-x pan-y pinch-zoom;
+}
+
+/* Permitir zoom táctil en las tablas */
+.table-responsive table {
+  touch-action: pan-x pan-y pinch-zoom;
+}
